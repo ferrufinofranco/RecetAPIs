@@ -8,6 +8,12 @@
 !.env.template
 !.env.*.template
 
+# Material local de entrega y defensa
+/docs/checklist-tp.md
+/docs/defensa.md
+/docs/preguntas-defensa.md
+/docs/referencia-tecnica.md
+
 # Dependencias (package-lock.json sí se versiona)
 node_modules/
 

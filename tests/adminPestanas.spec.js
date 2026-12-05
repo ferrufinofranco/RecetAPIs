@@ -66,15 +66,15 @@ async function tab(wrapper, id) {
 }
 const lecturas = (url) => peticiones.filter((item) => item.url === url).length
 
-it('muestra las cuatro pestañas y ambas subpestañas, sin montar módulos no visitados', async () => {
+it('muestra las cinco pestañas y ambas subpestañas, sin montar módulos no visitados', async () => {
   const wrapper = await abrir()
   expect(wrapper.get('[aria-label="Secciones de administración"]').findAll('[role="tab"]').map((item) => item.text()))
-    .toEqual(['Recetas', 'Solicitudes', 'Ingredientes', 'Categorías'])
+    .toEqual(['Recetas', 'Solicitudes', 'Ingredientes', 'Categorías', 'Estadísticas'])
   expect(wrapper.get('[aria-label="Administración de recetas"]').text()).toContain('Pendientes')
   expect(wrapper.get('[aria-label="Administración de recetas"]').text()).toContain('Gestionar recetas')
   expect(wrapper.find('.moderacion').exists()).toBe(true)
   expect(wrapper.find('.gestion-recetas').exists()).toBe(false)
-  for (const url of ['recetas', 'ingredientes', 'categorias', 'solicitudes_ingredientes']) expect(lecturas(url)).toBe(0)
+  for (const url of ['recetas', 'ingredientes', 'categorias', 'solicitudes_ingredientes', 'rpc/estadisticas_admin']) expect(lecturas(url)).toBe(0)
   await tab(wrapper, 'admin-recetas-tab-gestion')
   expect(wrapper.find('.moderacion').exists()).toBe(false)
   expect(wrapper.get('.gestion-recetas').isVisible()).toBe(true)
@@ -174,14 +174,15 @@ it('flechas, Home y End recorren las pestañas sin cargar módulos; activación 
   const recetas = wrapper.get('#admin-tab-recetas')
   recetas.element.focus()
   await recetas.trigger('keydown', { key: 'ArrowLeft' })
-  expect(document.activeElement.id).toBe('admin-tab-categorias')
-  await wrapper.get('#admin-tab-categorias').trigger('keydown', { key: 'Home' })
+  expect(document.activeElement.id).toBe('admin-tab-estadisticas')
+  await wrapper.get('#admin-tab-estadisticas').trigger('keydown', { key: 'Home' })
   expect(document.activeElement.id).toBe('admin-tab-recetas')
   await recetas.trigger('keydown', { key: 'End' })
-  expect(document.activeElement.id).toBe('admin-tab-categorias')
-  await wrapper.get('#admin-tab-categorias').trigger('keydown', { key: 'ArrowRight' })
+  expect(document.activeElement.id).toBe('admin-tab-estadisticas')
+  await wrapper.get('#admin-tab-estadisticas').trigger('keydown', { key: 'ArrowRight' })
   expect(document.activeElement.id).toBe('admin-tab-recetas')
   expect(lecturas('categorias')).toBe(0)
+  expect(lecturas('rpc/estadisticas_admin')).toBe(0)
   // jsdom no genera el click nativo de Enter/Espacio: se simula esa activación.
   await tab(wrapper, 'admin-tab-categorias')
   expect(wrapper.get('#admin-tab-categorias').attributes('aria-selected')).toBe('true')

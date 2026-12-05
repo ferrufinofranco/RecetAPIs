@@ -131,6 +131,25 @@ await api.patch('categorias', { nombre: 'NOMBRE_ACTUAL_DE_LA_CATEGORIA_DE_PRUEBA
 - En un proyecto de prueba: verificar RPC/bucket instalados; leer solicitudes con cada rol, aprobar/rechazar/asociar, comprobar duplicados y concurrencia; subir con carpetas ajenas, tamaños y formatos inválidos para probar Storage/RLS; confirmar respuestas `version_id`, asociación a la pendiente correcta, conservación de la imagen aprobada al rechazar y cambio al aprobar; edición directa de otro autor con/sin pendiente y conservación del historial; bajas y bloqueo de versiones eliminadas. Las pruebas automáticas simulan estos servicios y no demuestran reglas SQL, persistencia ni permisos reales.
 - Los escenarios 1–4 de esta etapa siguen cubiertos en `eliminarReceta.spec.js`; 5–12 están en `solicitudes.spec.js`, 13–20 en `imagenes.spec.js`, 21–26 en `adminEditar.spec.js`, con casos adicionales de fallos de asociación, recuperación y contrato de IDs. No se crean usuarios, solicitudes, recetas ni objetos en el Supabase principal durante los tests.
 
+## Estadísticas de Administración
+
+La pestaña **Estadísticas** usa `DashboardView.vue`, el composable `useDashboard.js` y el cliente Axios del proyecto. Muestra cuatro indicadores, rankings de categorías e ingredientes, una distribución de estados y una tabla de autores. **Exportar PDF** abre el diálogo de impresión A4 con el filtro y los datos visibles.
+
+| Métrica | Cálculo | Filtro por categoría |
+| --- | --- | --- |
+| Recetas publicadas | Recetas sin baja lógica con una versión `publicada`. El esquema permite una sola versión publicada por receta. | Sí |
+| Versiones pendientes | Versiones `pendiente` de recetas sin baja, incluidas las que todavía no tienen publicación. | No |
+| Autores publicados | Autores distintos de recetas publicadas vigentes. | Sí |
+| Ingredientes activos | Filas de `ingredientes` con `activo = true`. | No |
+| Recetas por categoría | Hasta diez categorías ordenadas por recetas distintas según la publicación vigente. Una receta puede contar en varias categorías. | Sí |
+| Ingredientes más utilizados | Hasta diez ingredientes ordenados por recetas vigentes distintas que los contienen. Se incluyen los inactivos que siguen en alguna publicación. | Sí |
+| Estados de moderación | Versiones `publicada`, `pendiente`, `rechazada`, `anterior` y `descartada` de recetas sin baja. Cada porcentaje usa el total de esas versiones. | No |
+| Participación de autores | Hasta diez autores ordenados por recetas publicadas vigentes. Se muestra el nombre público o «Sin nombre público». | Sí |
+
+El filtro conserva todas las etiquetas de las recetas seleccionadas. Axios envía `POST /rest/v1/rpc/estadisticas_admin` con `p_categoria_id` en `null` para todas las categorías, o con el ID seleccionado como texto decimal. La RPC agrega los datos en PostgreSQL y devuelve un solo objeto JSON, por lo que la paginación de PostgREST no trunca los resultados. Además del guard de `/admin`, la RPC comprueba el rol `admin` con `auth.uid()` y `profiles.rol`.
+
+Aplicá `supabase/migrations/17_recetario_estadisticas_admin.sql` en el proyecto Supabase donde se usará el dashboard. Si la API devuelve `PGRST202`, verificá la función con `select to_regprocedure('public.estadisticas_admin(bigint)');`. Un resultado `null` indica que falta aplicar la migración. Si la función existe, actualizá la caché con `notify pgrst, 'reload schema';`.
+
 ## Pruebas automatizadas
 
 ### Integración RLS real (opt-in)
