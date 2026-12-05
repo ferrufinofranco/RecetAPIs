@@ -4,7 +4,6 @@ RecetAPIs es un recetario colaborativo. Cualquier visitante puede consultar el c
 
 - [Repositorio público en GitHub](https://github.com/ferrufinofranco/RecetAPIs)
 - [Sitio desplegado en Netlify](https://recetapis.netlify.app/) · La portada devolvió HTTP 401 en la consulta sin sesión del 13/11/2026.
-- [Guion de defensa](docs/defensa.md) · [Checklist y pendientes](docs/checklist-tp.md) · [Preguntas y respuestas](docs/preguntas-defensa.md)
 
 ## Arquitectura y tecnologías
 
@@ -35,7 +34,7 @@ La aplicación estática se sirve desde Netlify o Nginx. El navegador se comunic
 | --- | --- |
 | Visitante | Consultar el catálogo de recetas publicadas, buscar por título, filtrar por categoría, abrir el detalle, registrarse e iniciar sesión. |
 | Usuario | Crear recetas con categorías, ingredientes, pasos ordenados e imagen opcional. Consultar estados y motivos en **Mis recetas**, editar propuestas pendientes, corregir rechazos, proponer cambios sobre publicaciones y dar de baja recetas propias. Solicitar ingredientes y consultar su estado desde **Crear receta**. |
-| Administrador | Usar las funciones de una cuenta autenticada y acceder a `/admin` para aprobar o rechazar propuestas, gestionar categorías e ingredientes, resolver solicitudes y gestionar recetas. Puede dar de baja recetas y editar directamente una publicada cuando no hay propuesta pendiente. |
+| Administrador | Usar las funciones de una cuenta autenticada y acceder a `/admin` para aprobar o rechazar propuestas, gestionar categorías e ingredientes, resolver solicitudes, gestionar recetas y consultar estadísticas. Puede dar de baja recetas y editar directamente una publicada cuando no hay propuesta pendiente. |
 
 En administración, **General** está protegida. La baja de una categoría reasigna a General las versiones que quedarían sin categorías. Un ingrediente desactivado sigue visible en las recetas existentes. Una solicitud se puede aprobar creando un ingrediente, rechazar o asociar a un ingrediente activo existente.
 
@@ -96,6 +95,27 @@ La Edge Function `asistente` comprueba el JWT con Supabase Auth y consulta el ca
 3. Preguntá por una receta dada de baja o una versión pendiente conocida. Confirmá que no aparezca su tarjeta. Probá también una consulta general, por ejemplo «¿Puedo reemplazar la manteca por aceite?».
 4. Con una cuenta de prueba y cuota sin usar, comprobá que la consulta 21 del mismo día quede bloqueada. Espaciá los mensajes si el plan de GroqCloud devuelve antes un límite de proveedor. Para comprobar concurrencia, enviá dos consultas simultáneas desde pestañas distintas después de consumir 19 y verificá que solo una reserva se acepte.
 
+## Estadísticas de Administración
+
+La pestaña **Estadísticas** usa `DashboardView.vue`, el composable `useDashboard.js` y el cliente Axios del proyecto. Muestra cuatro indicadores, rankings de categorías e ingredientes, una distribución de estados y una tabla de autores. **Exportar PDF** abre el diálogo de impresión A4 con el filtro y los datos visibles.
+
+| Métrica | Cálculo | Filtro por categoría |
+| --- | --- | --- |
+| Recetas publicadas | Recetas sin baja lógica con una versión `publicada`. El esquema permite una sola versión publicada por receta. | Sí |
+| Versiones pendientes | Versiones `pendiente` de recetas sin baja, incluidas las que todavía no tienen publicación. | No |
+| Autores publicados | Autores distintos de recetas publicadas vigentes. | Sí |
+| Ingredientes activos | Filas de `ingredientes` con `activo = true`. | No |
+| Recetas por categoría | Hasta diez categorías ordenadas por recetas distintas según la publicación vigente. Una receta puede contar en varias categorías. | Sí |
+| Ingredientes más utilizados | Hasta diez ingredientes ordenados por recetas vigentes distintas que los contienen. Se incluyen los inactivos que siguen en alguna publicación. | Sí |
+| Estados de moderación | Versiones `publicada`, `pendiente`, `rechazada`, `anterior` y `descartada` de recetas sin baja. Cada porcentaje usa el total de esas versiones. | No |
+| Participación de autores | Hasta diez autores ordenados por recetas publicadas vigentes. Se muestra el nombre público o «Sin nombre público». | Sí |
+
+El filtro conserva todas las etiquetas de las recetas seleccionadas. Axios envía `POST /rest/v1/rpc/estadisticas_admin` con `p_categoria_id` en `null` para todas las categorías, o con el ID seleccionado como texto decimal. La RPC agrega los datos en PostgreSQL y devuelve un solo objeto JSON, por lo que la paginación de PostgREST no trunca los resultados. Además del guard de `/admin`, la RPC comprueba el rol `admin` con `auth.uid()` y `profiles.rol`.
+
+Aplicá [la migración 17](supabase/migrations/17_recetario_estadisticas_admin.sql) en el proyecto Supabase donde se usará el dashboard. Si la API devuelve `PGRST202`, verificá la función con `select to_regprocedure('public.estadisticas_admin(bigint)');`. Un resultado `null` indica que falta aplicar la migración. Si la función existe, actualizá la caché con `notify pgrst, 'reload schema';`.
+
+La prueba de agregados y permisos en PostgreSQL usa [fixtures SQL](tests/integration/estadisticas.sql) y se ejecuta por separado en una base local vacía con las migraciones aplicadas.
+
 ## Pruebas y compilación
 
 ```sh
@@ -106,7 +126,7 @@ node tools/verificar-pwa.mjs
 
 `npm test` ejecuta `test:unit` (Vitest con jsdom) y `test:legacy` (`node:test`). Las pruebas habituales usan dobles para Auth y REST. En la revisión del 13/11/2026 pasaron 155 pruebas Vitest y 78 de `node:test`, el chequeo de tipos, el build y la verificación estática de la PWA.
 
-`npm run test:rls` es una suite aparte que escribe datos de prueba en Supabase. Requiere un proyecto exclusivo de testing y tres cuentas ya preparadas. El [informe de RLS](docs/integracion/pruebas-rls.md) registra ocho casos reales aprobados el 12/11/2026 en el entorno de testing autorizado. El [checklist](docs/checklist-tp.md) detalla qué falta comprobar en un entorno integrado.
+`npm run test:rls` es una suite aparte que escribe datos de prueba en Supabase. Requiere un proyecto exclusivo de testing y tres cuentas ya preparadas. El [informe de RLS](docs/integracion/pruebas-rls.md) registra ocho casos reales aprobados el 12/11/2026 en el entorno de testing autorizado.
 
 ## PWA
 
@@ -139,6 +159,5 @@ Abrí [la app en Nginx](http://localhost:8080/) y recargá `/login` para comprob
 
 ## Documentación técnica
 
-- [Referencia de contratos REST/RPC, pruebas manuales y operación](docs/referencia-tecnica.md)
 - [Auditoría de Supabase](docs/integracion/auditoria-supabase.md) e [inventario SQL de solo lectura](docs/integracion/inventario-solo-lectura.sql)
 - [Protocolo de integración funcional](docs/integracion/protocolo-manual.md) e [informe de pruebas reales de RLS](docs/integracion/pruebas-rls.md)

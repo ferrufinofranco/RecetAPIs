@@ -17,6 +17,7 @@ const modulos = [
   { id: 'solicitudes', nombre: 'Solicitudes', componente: cargarModulo(() => import('@/components/ingredientes/SolicitudesIngredientes.vue')) },
   { id: 'ingredientes', nombre: 'Ingredientes', componente: cargarModulo(() => import('@/components/admin/GestionIngredientes.vue')) },
   { id: 'categorias', nombre: 'Categorías', componente: cargarModulo(() => import('@/components/admin/GestionCategorias.vue')) },
+  { id: 'estadisticas', nombre: 'Estadísticas', componente: cargarModulo(() => import('@/views/DashboardView.vue')) },
 ]
 const submodulos = [
   { id: 'pendientes', nombre: 'Pendientes', componente: cargarModulo(() => import('@/components/admin/ModeracionRecetas.vue')) },
